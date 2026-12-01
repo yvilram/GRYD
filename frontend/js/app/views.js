@@ -15,6 +15,7 @@ const ROUTE_VIEWS = {
 const isValidRoute = route => Object.hasOwn(ROUTE_VIEWS, route);
 const navigationToggle = document.getElementById("site-header-toggle");
 const navigationMenu = document.getElementById("site-header-menu");
+const headerActions = document.querySelector(".site-header__actions");
 const appNotice = document.getElementById("app-notice");
 let appNoticeTimer = 0;
 let currentRouteKey = null;
@@ -218,7 +219,47 @@ const navigateToRoute = (
     renderRoute(route);
 };
 
-document.getElementById("site-game-search").addEventListener("submit", event => {
+const globalSearchForm = document.getElementById("site-game-search");
+const globalSearchInput = document.getElementById("catalog-search");
+
+globalSearchForm.dataset.expanded = "false";
+
+globalSearchInput.addEventListener("focus", () => {
+    globalSearchForm.dataset.expanded = "true";
+});
+
+globalSearchInput.addEventListener("blur", () => {
+    window.requestAnimationFrame(() => {
+        if (!globalSearchInput.value.trim()) {
+            globalSearchForm.dataset.expanded = "false";
+        }
+    });
+});
+
+globalSearchForm.addEventListener("pointerdown", event => {
+    if (globalSearchForm.dataset.expanded !== "true") {
+        globalSearchForm.dataset.expanded = "true";
+        event.preventDefault();
+        window.requestAnimationFrame(() => globalSearchInput.focus());
+    }
+});
+
+document.addEventListener("click", event => {
+    if (globalSearchForm.contains(event.target)) return;
+
+    globalSearchForm.dataset.expanded = "false";
+    globalSearchInput.blur();
+});
+
+document.addEventListener("keydown", event => {
+    if (event.key === "Escape" && globalSearchForm.dataset.expanded === "true") {
+        globalSearchInput.value = "";
+        globalSearchInput.blur();
+        globalSearchForm.dataset.expanded = "false";
+    }
+});
+
+globalSearchForm.addEventListener("submit", event => {
     event.preventDefault();
     const query = document.getElementById("catalog-search").value.trim();
     if (!query) return;
@@ -286,7 +327,7 @@ document.addEventListener("click", event => {
 
 document.addEventListener("click", event => {
     if (!navigationMenu.dataset.open || navigationMenu.contains(event.target) ||
-        navigationToggle.contains(event.target)) {
+        navigationToggle.contains(event.target) || headerActions.contains(event.target)) {
         return;
     }
     setNavigationMenuOpen(false);

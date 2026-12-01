@@ -72,3 +72,41 @@
     }
 }
 
+@media (min-width: 1440px) and (min-height: 900px) {
+    :root {
+        --content-width: 1200px;
+    }
+
+    .site-main {
+        width: min(1200px, calc(100% - 96px));
+    }
+
+    .home-hero {
+        min-height: 620px;
+        padding-inline: clamp(48px, 5vw, 72px);
+    }
+
+    .home-view h1 {
+        max-width: 620px;
+        font-size: clamp(4.25rem, 4.6vw, 5.5rem);
+    }
+
+    .home-view__art {
+        width: min(100%, 360px);
+    }
+
+    .home-hero-controller > i {
+        font-size: clamp(9rem, 15vw, 13rem);
+    }
+
+    .home-roadmap-preview,
+    .home-library-preview {
+        padding-block: 36px;
+    }
+
+    .home-roadmap-preview__grid,
+    .home-library-preview__grid {
+        gap: 14px;
+    }
+}
+

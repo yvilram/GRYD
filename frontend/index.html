@@ -93,6 +93,9 @@
                 </button>
             </nav>
 
+        </div>
+
+        <div class="site-header__actions">
             <form class="site-game-search" id="site-game-search" role="search">
                 <label class="site-game-search__field">
                     <span class="visually-hidden">Search games</span>
@@ -465,8 +468,6 @@
         <section class="view profile-view" id="view-profile" data-view hidden>
             <div class="profile-view__header">
                 <p class="eyebrow">Account settings</p>
-                <h1>Your profile</h1>
-                <p>Manage your avatar and the details linked to your account.</p>
             </div>
             <section class="profile-avatar auth-panel" aria-labelledby="profile-avatar-title">
                 <div class="profile-avatar__preview">
@@ -852,14 +853,7 @@
         <section class="view collection-view roadmap-view" id="view-roadmap" data-view hidden>
             <div class="collection-view__header">
                 <div>
-                    <p class="eyebrow">What's next</p>
-
                     <h1>Roadmap</h1>
-
-                    <p class="collection-view__description">
-                        Track what's available today and what we're
-                        building next for GRYD.
-                    </p>
                 </div>
 
                 <button id="roadmap-add-item" class="roadmap-admin-button" type="button" hidden>
@@ -1020,13 +1014,8 @@
         <section class="view collection-view developer-view" id="view-developer" data-view hidden>
             <div class="collection-view__header">
                 <div>
-                    <p class="eyebrow">Internal tools</p>
                     <h1>Developer</h1>
                 </div>
-
-                <p class="collection-view__description">
-                    Internal diagnostics and development information for GRYD.
-                </p>
             </div>
 
             <p class="developer-status" id="developer-status" data-loading="true" role="status" aria-live="polite">

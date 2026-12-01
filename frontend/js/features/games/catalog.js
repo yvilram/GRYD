@@ -3439,7 +3439,7 @@ const loadGameDetail = async (gameId, missionId = null, initialTabId = null) => 
 
         const cover = document.getElementById("game-detail-cover");
         cover.src = game.cover?.image_id
-            ? `https://images.igdb.com/igdb/image/upload/t_cover_big/${game.cover.image_id}.jpg`
+            ? `https://images.igdb.com/igdb/image/upload/t_1080p/${game.cover.image_id}.jpg`
             : "/assets/images/no-cover.png";
         cover.alt = `${game.name} cover`;
         cover.hidden = false;

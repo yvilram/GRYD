@@ -112,7 +112,7 @@ const LOCAL_ROM_FORMATS = {
     md: {
         core: "segaMD",
         system: "Sega Genesis",
-        systemShort: "Sega Genesis",
+        systemShort: "Sega",
         platformId: "sega-genesis"
     },
     gba: {

@@ -174,8 +174,8 @@
 }
 
 .retro-catalog {
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
-    gap: 18px;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 180px), 1fr));
+    gap: 16px;
 }
 
 .retro-card {
@@ -294,6 +294,7 @@
     justify-content: space-between;
     gap: 8px;
     margin-top: auto;
+    width: 100%;
     padding-top: 9px;
 }
 
@@ -437,6 +438,31 @@
 
 .retro-player {
     width: 100%;
+}
+
+@media (min-width: 1440px) and (min-height: 900px) {
+    .retro-layout {
+        grid-template-columns: minmax(0, 1fr) 250px;
+        gap: 18px;
+    }
+
+    .retro-filter-panel {
+        margin-top: 54px;
+        padding: 12px;
+    }
+
+    .retro-catalog {
+        grid-template-columns: repeat(auto-fill, minmax(min(100%, 170px), 1fr));
+        gap: 14px;
+    }
+
+    .retro-card__body {
+        padding: 10px 10px 9px;
+    }
+
+    .retro-card__title {
+        font-size: .9rem;
+    }
 }
 
 @media (prefers-reduced-motion: reduce) {

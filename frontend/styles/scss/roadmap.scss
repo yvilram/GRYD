@@ -132,6 +132,71 @@
     }
 }
 
+.roadmap-card__meta {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+}
+
+.roadmap-card__actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin-left: auto;
+    padding: 3px;
+    border: 1px solid rgba(148, 163, 184, .12);
+    border-radius: 8px;
+    background: rgba(255, 255, 255, .025);
+}
+
+.roadmap-card__action {
+    display: grid;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border: 0;
+    border-radius: 5px;
+    background: transparent;
+    color: var(--color-muted);
+    cursor: pointer;
+    place-items: center;
+    transition:
+        color .16s ease,
+        background-color .16s ease,
+        transform .16s ease;
+}
+
+.roadmap-card__action i {
+    font-size: .88rem;
+    line-height: 1;
+}
+
+.roadmap-card__action:hover {
+    background: rgba(215, 255, 0, .1);
+    color: var(--color-accent);
+    transform: translateY(-1px);
+}
+
+.roadmap-card__action--delete:hover {
+    background: rgba(239, 68, 68, .1);
+    color: #f87171;
+}
+
+.roadmap-card__action:active {
+    transform: translateY(0);
+}
+
+.roadmap-card__action:focus-visible {
+    outline: 2px solid rgba(215, 255, 0, .72);
+    outline-offset: 1px;
+}
+
+.roadmap-card__action:disabled {
+    cursor: wait;
+    opacity: .5;
+    transform: none;
+}
+
 .roadmap-admin-button {
     display: inline-flex;
     min-height: 40px;
@@ -457,52 +522,4 @@
             repeat(3, minmax(0, 1fr));
     }
 
-    .roadmap-card__meta {
-        display: flex;
-        align-items: center;
-        gap: 9px;
-    }
-
-    .roadmap-card__actions {
-        display: inline-flex;
-        align-items: center;
-        gap: 7px;
-        margin-left: auto;
-    }
-
-    .roadmap-card__action {
-        display: grid;
-        width: 34px;
-        height: 34px;
-        padding: 0;
-        border: 1px solid var(--color-border);
-        border-radius: 8px;
-        background: transparent;
-        color: var(--color-text);
-        cursor: pointer;
-        place-items: center;
-        box-shadow: none;
-    }
-
-    .roadmap-card__action:hover {
-        border-color: rgba(215, 255, 0, .35);
-        background: rgba(215, 255, 0, .08);
-        color: var(--color-accent);
-    }
-
-    .roadmap-card__action--delete:hover {
-        border-color: rgba(239, 68, 68, .4);
-        background: rgba(239, 68, 68, .06);
-        color: #f87171;
-    }
-
-    .roadmap-card__action:focus-visible {
-        outline: 2px solid var(--color-accent);
-        outline-offset: 2px;
-    }
-
-    .roadmap-card__action:disabled {
-        cursor: wait;
-        opacity: .5;
-    }
 }
