@@ -93,6 +93,15 @@
                 </button>
             </nav>
 
+            <form class="site-game-search" id="site-game-search" role="search">
+                <label class="site-game-search__field">
+                    <span class="visually-hidden">Search games</span>
+                    <i class="bi bi-search" aria-hidden="true"></i>
+                    <input id="catalog-search" type="search" name="q" placeholder="Search games" maxlength="100"
+                        autocomplete="off">
+                </label>
+            </form>
+
             <div class="header-account">
                 <div class="auth-actions" id="auth-actions">
                     <button class="button button--quiet" id="auth-login-trigger" type="button">
@@ -363,51 +372,7 @@
                 </ol>
             </section>
 
-            <section class="home-roadmap-preview" aria-labelledby="home-roadmap-title">
-                <div class="home-roadmap-preview__content">
-                    <div class="home-roadmap-preview__icon" aria-hidden="true">
-                        <i class="bi bi-controller"></i>
-                    </div>
 
-                    <div>
-                        <div class="home-roadmap-preview__meta">
-                            <p class="eyebrow">Currently in development</p>
-
-                            <span class="home-roadmap-preview__status">
-                                In progress
-                            </span>
-                        </div>
-
-                        <h2 id="home-roadmap-title">PlayStation support</h2>
-
-                        <p>
-                            PS1 emulation, CHD support, and optimized delivery for
-                            larger retro games are currently being integrated into
-                            GRYD.
-                        </p>
-
-                        <ul class="home-roadmap-preview__items">
-                            <li>
-                                <i class="bi bi-check-lg" aria-hidden="true"></i>
-                                PCSX-ReARMed integration
-                            </li>
-                            <li>
-                                <i class="bi bi-check-lg" aria-hidden="true"></i>
-                                CHD game support
-                            </li>
-                            <li>
-                                <i class="bi bi-hourglass-split" aria-hidden="true"></i>
-                                Storage and loading optimization
-                            </li>
-                        </ul>
-                    </div>
-                </div>
-
-                <button class="button button--quiet button--large" type="button" data-view-target="roadmap">
-                    View full roadmap
-                    <i class="bi bi-arrow-right" aria-hidden="true"></i>
-                </button>
-            </section>
 
             <section class="home-final-cta" aria-labelledby="home-final-cta-title">
                 <div>
@@ -574,27 +539,7 @@
         </section>
 
         <section class="view collection-view" id="view-explorer" data-view hidden>
-            <div class="collection-view__header">
-                <div>
-                    <p class="eyebrow">Find your next favorite</p>
-                    <h1>Explore games</h1>
-                </div>
-                <p class="collection-view__description">
-                    Discover highly rated games and add them to your collection.
-                </p>
-            </div>
-            <p class="catalog-attribution">
-                Game information and community ratings are provided by IGDB.
-                Ratings are out of 100; vote counts are shown on each game card.
-            </p>
-            <nav class="library-content-menu explorer-content-menu" id="explorer-content-menu"
-                aria-label="Explore content"></nav>
             <div class="catalog-toolbar">
-                <label class="catalog-toolbar__search">
-                    <span class="visually-hidden">Search games</span>
-                    <input id="catalog-search" type="search" placeholder="Search games" maxlength="100"
-                        autocomplete="off">
-                </label>
                 <button class="catalog-toolbar__filters" id="catalog-filters-toggle" type="button" aria-expanded="false"
                     aria-controls="catalog-filter-panel">
                     <i class="bi bi-sliders" aria-hidden="true"></i>
@@ -612,6 +557,8 @@
             </div>
             <div class="catalog-active-filters" id="catalog-active-filters" aria-label="Active search and filters"
                 hidden></div>
+            <nav class="library-content-menu explorer-content-menu" id="explorer-content-menu"
+                aria-label="Explore content"></nav>
             <div class="explorer-layout">
                 <div class="explorer-results">
                     <div class="game-grid" id="game-catalog" aria-label="Explore games" aria-live="polite"></div>
@@ -660,7 +607,7 @@
                         <details class="catalog-filter-details">
                             <summary>Genres</summary>
                             <div class="catalog-filter-options" id="catalog-genre-options" aria-live="polite">
-                                <p class="catalog-filter-hint">Loading genres...</p>
+                                <p class="catalog-filter-hint" data-loading="true">Loading genres...</p>
                             </div>
                         </details>
 
@@ -670,7 +617,7 @@
                                 Includes Sandbox, Survival, and Zombies.
                             </p>
                             <div class="catalog-filter-options" id="catalog-theme-options" aria-live="polite">
-                                <p class="catalog-filter-hint">Loading themes...</p>
+                                <p class="catalog-filter-hint" data-loading="true">Loading themes...</p>
                             </div>
                         </details>
 
@@ -682,7 +629,7 @@
                             </label>
                             <div class="catalog-filter-options catalog-filter-options--scroll"
                                 id="catalog-platform-options" aria-live="polite">
-                                <p class="catalog-filter-hint">Loading platforms...</p>
+                                <p class="catalog-filter-hint" data-loading="true">Loading platforms...</p>
                             </div>
                         </details>
 
@@ -718,7 +665,10 @@
                         <div class="game-detail-heading__title-row">
                             <h1 id="game-route-title"></h1>
                             <div class="game-detail-heading__ratings">
-                                <span class="game-detail-heading__rating" id="game-detail-rating"></span>
+                                <span class="game-detail-heading__rating" id="game-detail-rating">
+                                    <span class="game-detail-heading__rating-label">IGDB</span>
+                                    <strong class="game-detail-heading__rating-value">—</strong>
+                                </span>
                             </div>
                         </div>
                         <p class="game-detail-byline" id="game-detail-release"></p>
@@ -743,7 +693,7 @@
                                 <button class="game-detail-library-remove" id="game-detail-library-remove" type="button"
                                     aria-label="Remove game from your library" hidden>
                                     <i class="bi bi-trash" aria-hidden="true"></i>
-                                    <span>Remove from library</span>
+                                    <span class="visually-hidden">Remove from library</span>
                                 </button>
                             </div>
                         </div>
@@ -780,25 +730,13 @@
         </section>
 
         <section class="view collection-view" id="view-library" data-view hidden>
-            <div class="collection-view__header">
-                <div>
-                    <p class="eyebrow">Your personal collection</p>
-                    <h1>Your library</h1>
-                </div>
-                <p class="collection-view__description">
-                    Keep track of what you want to play, are playing, and have finished.
-                </p>
-            </div>
-            <nav class="library-content-menu" id="library-content-menu" aria-label="Library content"></nav>
             <div class="library-tools">
-                <label class="library-tools__search">
-                    <span class="visually-hidden">Search your library</span>
-                    <input id="library-search" type="search" placeholder="Search your library" autocomplete="off">
-                </label>
+                <nav class="library-status-filters" id="library-status-filters" aria-label="Filter games by status"></nav>
                 <button class="library-tools__filters" id="library-filters-toggle" type="button" aria-expanded="false"
-                    aria-controls="library-status-filters">
+                    aria-controls="library-filter-panel">
                     <i class="bi bi-sliders" aria-hidden="true"></i>
                     <span>Filters</span>
+                    <span class="catalog-toolbar__filter-count" id="library-filter-count" hidden></span>
                 </button>
                 <label class="library-tools__sort">
                     <span>Sort by</span>
@@ -810,8 +748,46 @@
                     </select>
                 </label>
             </div>
-            <nav class="library-status-filters" id="library-status-filters" aria-label="Filter games by status"></nav>
-            <div class="game-grid" id="game-library" aria-label="Your game library" aria-live="polite"></div>
+            <nav class="library-content-menu" id="library-content-menu" aria-label="Library content"></nav>
+            <div class="library-layout">
+                <div class="library-results">
+                    <div class="game-grid" id="game-library" aria-label="Your game library" aria-live="polite"></div>
+                </div>
+                <aside class="catalog-filter-panel library-filter-panel" id="library-filter-panel" aria-labelledby="library-filter-title">
+                    <form id="library-filters">
+                        <div class="catalog-filter-panel__header">
+                            <h2 id="library-filter-title">Filters</h2>
+                            <button class="catalog-filter-panel__reset" type="reset">Reset</button>
+                        </div>
+                        <label class="library-tools__search library-filter-panel__search">
+                            <span class="visually-hidden">Search your library</span>
+                            <input id="library-search" type="search" placeholder="Search your library" autocomplete="off">
+                        </label>
+                        <fieldset class="catalog-filter-group catalog-filter-group--year">
+                            <legend>Release year</legend>
+                            <div class="catalog-year-range">
+                                <label><span class="visually-hidden">From year</span><input id="library-year-from" type="number" min="1950" max="2100" placeholder="From"></label>
+                                <span aria-hidden="true">to</span>
+                                <label><span class="visually-hidden">To year</span><input id="library-year-to" type="number" min="1950" max="2100" placeholder="To"></label>
+                            </div>
+                        </fieldset>
+                        <details class="catalog-filter-details">
+                            <summary>Genres</summary>
+                            <div class="catalog-filter-options" id="library-genre-options"><p class="catalog-filter-hint" data-loading="true">Loading genres...</p></div>
+                        </details>
+                        <details class="catalog-filter-details">
+                            <summary>Themes</summary>
+                            <div class="catalog-filter-options" id="library-theme-options"><p class="catalog-filter-hint" data-loading="true">Loading themes...</p></div>
+                        </details>
+                        <details class="catalog-filter-details">
+                            <summary>Platforms</summary>
+                            <label class="catalog-filter-search"><span class="visually-hidden">Search platforms</span><input id="library-platform-search" type="search" placeholder="Search platforms"></label>
+                            <div class="catalog-filter-options catalog-filter-options--scroll" id="library-platform-options"><p class="catalog-filter-hint" data-loading="true">Loading platforms...</p></div>
+                        </details>
+                        <button class="catalog-filter-apply" id="library-filter-apply" type="button">Apply filters</button>
+                    </form>
+                </aside>
+            </div>
             <div class="library-empty-state" id="library-empty-state" hidden>
                 <p id="library-empty-message"></p>
                 <button class="button button--primary" type="button" data-view-target="explore">
@@ -821,34 +797,34 @@
         </section>
 
         <section class="view collection-view retro-view" id="view-retro" data-view hidden>
-            <div class="collection-view__header">
-                <div>
-                    <p class="eyebrow">Play in your browser</p>
-                    <h1>Retro Games</h1>
+            <div class="retro-layout">
+                <aside class="retro-filter-panel" aria-label="Retro game filters">
+                    <div class="retro-filter-panel__heading">
+                        <span>Filters</span>
+                        <span class="retro-filter-panel__count" id="retro-filter-count">0</span>
+                    </div>
+                    <label class="retro-search">
+                        <span class="visually-hidden">Search retro games</span>
+                        <i class="bi bi-search" aria-hidden="true"></i>
+                        <input id="retro-search" type="search" placeholder="Search games" autocomplete="off">
+                    </label>
+                    <nav class="retro-platform-nav" id="retro-platform-nav" aria-label="Filter games by platform" hidden></nav>
+                    <input id="retro-local-rom" type="file" accept=".gba,.n64,.z64,.v64,.sfc,.smc,.md,.chd" hidden>
+                </aside>
+                <div class="retro-results">
+                    <div class="retro-results__header">
+                        <p class="retro-status" id="retro-status" data-loading="true" role="status" aria-live="polite">
+                            Loading games…
+                        </p>
+                        <button id="retro-local-rom-button" class="retro-upload" type="button"
+                            aria-label="Open local game" title="Open local game">
+                            <i class="bi bi-folder2-open" aria-hidden="true"></i>
+                            <span class="visually-hidden">Open local game</span>
+                        </button>
+                    </div>
+                    <div class="retro-catalog game-grid" id="retro-catalog" aria-live="polite"></div>
                 </div>
-                <p class="collection-view__description">
-                    Browse the retro games in your collection and play them here.
-                </p>
             </div>
-            <nav class="retro-platform-nav" id="retro-platform-nav" aria-label="Filter games by platform" hidden></nav>
-            <div class="retro-actions">
-                <label class="retro-search">
-                    <span class="visually-hidden">Search retro games</span>
-                    <i class="bi bi-search" aria-hidden="true"></i>
-                    <input id="retro-search" type="search" placeholder="Search retro games" autocomplete="off">
-                </label>
-
-                <label id="retro-local-rom-label" class="retro-upload" for="retro-local-rom">
-                    Open local game
-                </label>
-
-                <input id="retro-local-rom" type="file" accept=".gba,.n64,.z64,.v64,.sfc,.smc,.md,.chd" hidden>
-            </div>
-
-            <p class="retro-status" id="retro-status" role="status" aria-live="polite">
-                Loading games…
-            </p>
-            <div class="retro-catalog game-grid" id="retro-catalog" aria-live="polite"></div>
             <section class="retro-player" id="retro-player" aria-label="Game player" hidden>
                 <div class="retro-player__header">
                     <div>
@@ -895,7 +871,7 @@
 
             <div class="roadmap-grid" id="roadmap-grid" aria-live="polite"></div>
 
-            <p class="roadmap-loading" id="roadmap-loading" role="status">
+            <p class="roadmap-loading" id="roadmap-loading" data-loading="true" role="status">
                 Loading roadmap…
             </p>
 
@@ -945,7 +921,16 @@
                                 </button>
                             </div>
 
-                            <div class="roadmap-icon-picker" id="roadmap-icon-picker" hidden>
+                            <dialog class="roadmap-icon-picker" id="roadmap-icon-picker" aria-label="Select roadmap icon">
+                                <div class="roadmap-icon-picker__header">
+                                    <div>
+                                        <p class="eyebrow">Icon library</p>
+                                        <h3>Select an icon</h3>
+                                    </div>
+                                    <button class="roadmap-icon-picker__close" id="roadmap-icon-picker-close" type="button" aria-label="Close icon picker">
+                                        <i class="bi bi-x-lg" aria-hidden="true"></i>
+                                    </button>
+                                </div>
                                 <label class="roadmap-icon-search">
                                     <span class="visually-hidden">
                                         Search Bootstrap icons
@@ -969,7 +954,7 @@
                                 <p class="roadmap-icon-empty" id="roadmap-icon-empty" hidden>
                                     No icons match your search.
                                 </p>
-                            </div>
+                            </dialog>
                         </div>
 
                         <label>
@@ -1044,9 +1029,32 @@
                 </p>
             </div>
 
-            <p class="developer-status" id="developer-status" role="status" aria-live="polite">
+            <p class="developer-status" id="developer-status" data-loading="true" role="status" aria-live="polite">
                 Loading developer data…
             </p>
+
+            <div class="developer-grid developer-dashboard-loading" id="developer-dashboard-loading" hidden
+                aria-hidden="true">
+                <article class="developer-card developer-card--wide">
+                    <div class="developer-dashboard-loading__heading">
+                        <span class="developer-dashboard-loading__line developer-dashboard-loading__line--title"></span>
+                        <span class="developer-dashboard-loading__line developer-dashboard-loading__line--short"></span>
+                    </div>
+                    <span class="developer-dashboard-loading__line"></span>
+                    <span class="developer-dashboard-loading__line"></span>
+                    <span class="developer-dashboard-loading__line developer-dashboard-loading__line--medium"></span>
+                </article>
+                <article class="developer-card">
+                    <span class="developer-dashboard-loading__line developer-dashboard-loading__line--title"></span>
+                    <span class="developer-dashboard-loading__metric"></span>
+                    <span class="developer-dashboard-loading__line developer-dashboard-loading__line--short"></span>
+                </article>
+                <article class="developer-card">
+                    <span class="developer-dashboard-loading__line developer-dashboard-loading__line--title"></span>
+                    <span class="developer-dashboard-loading__metric"></span>
+                    <span class="developer-dashboard-loading__line developer-dashboard-loading__line--short"></span>
+                </article>
+            </div>
 
             <div class="developer-grid" id="developer-dashboard" hidden>
 
@@ -1094,7 +1102,7 @@
                     </div>
 
                     <div class="developer-health-list" id="developer-health-list" aria-live="polite">
-                        <p class="developer-health-loading">
+                        <p class="developer-health-loading" data-loading="true">
                             Checking services…
                         </p>
                     </div>

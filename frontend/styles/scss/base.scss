@@ -60,6 +60,33 @@ select:focus-visible {
     display: none !important;
 }
 
+[data-loading="true"] {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+[data-loading="true"]::before {
+    width: 14px;
+    height: 14px;
+    flex: 0 0 14px;
+    border: 2px solid rgba(215, 255, 0, .22);
+    border-top-color: var(--color-accent);
+    border-radius: 50%;
+    content: "";
+    animation: gryd-loading-spin .8s linear infinite;
+}
+
+@keyframes gryd-loading-spin {
+    to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    [data-loading="true"]::before {
+        animation-duration: 2.4s;
+    }
+}
+
 .visually-hidden {
     position: absolute;
     width: 1px;

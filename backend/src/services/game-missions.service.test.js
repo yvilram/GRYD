@@ -364,17 +364,21 @@ test("does not fetch missions for games without an explicitly configured source"
     };
     let sourceQueryCount = 0;
     const supabase = {
-        from() {
+        from(table) {
             return {
                 select() {
                     return this;
                 },
                 eq(column, value) {
-                    if (column === "record_type" && value === "source") {
+                    if (table === "game_missions" &&
+                        column === "record_type" && value === "source") {
                         sourceQueryCount += 1;
                     }
                     return this;
                 },
+                maybeSingle: async () => table === "app_settings"
+                    ? ({ data: { value: true }, error: null })
+                    : ({ data: null, error: null }),
                 order: async () => ({ data: [], error: null })
             };
         }
@@ -552,6 +556,16 @@ test("loads a configured game's mission detail from its MediaWiki API", async ()
                     }).then(resolve, reject);
                 }
             };
+            if (table === "app_settings") {
+                return {
+                    select() { return this; },
+                    eq() { return this; },
+                    maybeSingle: async () => ({
+                        data: { value: true },
+                        error: null
+                    })
+                };
+            }
             assert.equal(table, "game_missions");
             return query;
         }

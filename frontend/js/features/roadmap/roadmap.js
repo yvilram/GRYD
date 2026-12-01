@@ -109,9 +109,11 @@ const roadmapIconEmpty =
     );
 
 let roadmapLoaded = false;
+let roadmapRequestInProgress = false;
 let roadmapAdmin = false;
 let roadmapSaving = false;
 let roadmapItems = [];
+let roadmapSkeletonTimer = 0;
 
 let roadmapIconNames = [];
 let roadmapIconsLoaded = false;
@@ -229,12 +231,15 @@ const createRoadmapCard = item => {
             "edit";
         editButton.dataset.roadmapId =
             String(item.id);
+        editButton.title = `Edit ${item.title}`;
         editButton.setAttribute(
             "aria-label",
             `Edit ${item.title}`
         );
-        editButton.innerHTML =
-            '<i class="bi bi-pencil" aria-hidden="true"></i>';
+        const editIcon = document.createElement("i");
+        editIcon.className = "bi bi-pencil";
+        editIcon.setAttribute("aria-hidden", "true");
+        editButton.append(editIcon);
 
         const deleteButton =
             document.createElement("button");
@@ -248,12 +253,15 @@ const createRoadmapCard = item => {
             "delete";
         deleteButton.dataset.roadmapId =
             String(item.id);
+        deleteButton.title = `Delete ${item.title}`;
         deleteButton.setAttribute(
             "aria-label",
             `Delete ${item.title}`
         );
-        deleteButton.innerHTML =
-            '<i class="bi bi-trash3" aria-hidden="true"></i>';
+        const deleteIcon = document.createElement("i");
+        deleteIcon.className = "bi bi-trash3";
+        deleteIcon.setAttribute("aria-hidden", "true");
+        deleteButton.append(deleteIcon);
 
         actions.append(
             editButton,
@@ -309,7 +317,45 @@ const createRoadmapCard = item => {
     return card;
 };
 
+const clearRoadmapSkeletons = () => {
+    window.clearTimeout(roadmapSkeletonTimer);
+    roadmapSkeletonTimer = 0;
+    roadmapGrid.removeAttribute("aria-busy");
+    roadmapGrid.querySelectorAll(".roadmap-card--loading").forEach(card => card.remove());
+};
+
+const showRoadmapSkeletons = () => {
+    roadmapGrid.setAttribute("aria-busy", "true");
+    roadmapSkeletonTimer = window.setTimeout(() => {
+        if (roadmapLoaded || roadmapGrid.childElementCount) return;
+
+        const skeletons = document.createDocumentFragment();
+        for (let index = 0; index < 6; index += 1) {
+            const card = document.createElement("article");
+            card.className = "roadmap-card roadmap-card--loading";
+            card.setAttribute("aria-hidden", "true");
+            const header = document.createElement("div");
+            header.className = "roadmap-card__loading-header";
+            const icon = document.createElement("span");
+            icon.className = "roadmap-card__loading-icon";
+            const status = document.createElement("span");
+            status.className = "roadmap-card__loading-chip";
+            header.append(icon, status);
+            const title = document.createElement("span");
+            title.className = "roadmap-card__loading-line roadmap-card__loading-line--title";
+            const summary = document.createElement("span");
+            summary.className = "roadmap-card__loading-line";
+            const task = document.createElement("span");
+            task.className = "roadmap-card__loading-line roadmap-card__loading-line--short";
+            card.append(header, title, summary, task);
+            skeletons.appendChild(card);
+        }
+        roadmapGrid.appendChild(skeletons);
+    }, 140);
+};
+
 const renderRoadmap = () => {
+    clearRoadmapSkeletons();
     sortRoadmapItems();
 
     const fragment =
@@ -327,14 +373,16 @@ const renderRoadmap = () => {
 };
 
 const loadRoadmap = async () => {
-    if (roadmapLoaded) {
+    if (roadmapLoaded || roadmapRequestInProgress) {
         return;
     }
 
+    roadmapRequestInProgress = true;
+    showRoadmapSkeletons();
     roadmapLoading.hidden = false;
-
-    roadmapLoading.textContent =
-        "Loading roadmap…";
+    roadmapLoading.classList.add("visually-hidden");
+    roadmapLoading.textContent = "Loading roadmap…";
+    roadmapLoading.removeAttribute("data-loading");
 
     try {
         const response = await fetch(
@@ -359,6 +407,8 @@ const loadRoadmap = async () => {
         renderRoadmap();
 
         roadmapLoaded = true;
+        roadmapLoading.removeAttribute("data-loading");
+        roadmapLoading.classList.remove("visually-hidden");
         roadmapLoading.hidden = true;
     } catch (error) {
         console.error(
@@ -366,10 +416,15 @@ const loadRoadmap = async () => {
             error
         );
 
+        clearRoadmapSkeletons();
         roadmapLoading.hidden = false;
+        roadmapLoading.classList.remove("visually-hidden");
+        roadmapLoading.removeAttribute("data-loading");
 
         roadmapLoading.textContent =
             "Could not load the roadmap.";
+    } finally {
+        roadmapRequestInProgress = false;
     }
 };
 
@@ -617,8 +672,13 @@ const loadRoadmapIcons = async () => {
 
 const setRoadmapIconPickerOpen =
     async open => {
-        roadmapIconPicker.hidden =
-            !open;
+        if (open) {
+            if (!roadmapIconPicker.open) {
+                roadmapIconPicker.showModal();
+            }
+        } else if (roadmapIconPicker.open) {
+            roadmapIconPicker.close();
+        }
 
         roadmapIconPickerToggle
             .setAttribute(
@@ -672,7 +732,7 @@ const openAddRoadmapDialog = () => {
 
     roadmapIconSearch.value = "";
 
-    roadmapIconPicker.hidden = true;
+    if (roadmapIconPicker.open) roadmapIconPicker.close();
 
     roadmapIconPickerToggle.setAttribute(
         "aria-expanded",
@@ -743,7 +803,7 @@ const openEditRoadmapDialog = item => {
             : "";
 
     roadmapIconSearch.value = "";
-    roadmapIconPicker.hidden = true;
+    if (roadmapIconPicker.open) roadmapIconPicker.close();
     roadmapIconPickerToggle.setAttribute(
         "aria-expanded",
         "false"
@@ -1136,7 +1196,7 @@ roadmapIconPickerToggle.addEventListener(
     "click",
     () => {
         void setRoadmapIconPickerOpen(
-            roadmapIconPicker.hidden
+            !roadmapIconPicker.open
         );
     }
 );
@@ -1149,6 +1209,10 @@ roadmapIconSearch.addEventListener(
         );
     }
 );
+
+document.getElementById("roadmap-icon-picker-close")?.addEventListener("click", () => {
+    void setRoadmapIconPickerOpen(false);
+});
 
 roadmapIconGrid.addEventListener(
     "click",

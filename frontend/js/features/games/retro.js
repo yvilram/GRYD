@@ -9,10 +9,10 @@ const retroPlayerStatusMessage = document.getElementById("retro-player-status-me
 const retroPlayerFrame = document.getElementById("retro-player-frame");
 const retroPlayerBack = document.getElementById("retro-player-back");
 const retroLocalRom = document.getElementById("retro-local-rom");
-const retroLocalRomLabel = document.getElementById("retro-local-rom-label");
+const retroLocalRomButton = document.getElementById("retro-local-rom-button");
 
 const applyLocalUploadSetting = enabled => {
-    retroLocalRomLabel.hidden = !enabled;
+    retroLocalRomButton.hidden = !enabled;
     retroLocalRom.disabled = !enabled;
 
     if (!enabled) {
@@ -64,7 +64,7 @@ window.addEventListener(
 
 const ENABLE_LOCAL_GAMES = false;
 
-retroLocalRomLabel.hidden = !ENABLE_LOCAL_GAMES;
+retroLocalRomButton.hidden = !ENABLE_LOCAL_GAMES;
 retroLocalRom.disabled = !ENABLE_LOCAL_GAMES;
 
 
@@ -171,7 +171,44 @@ const renderRetroPlatformNav = () => {
     }
 };
 
+let retroSkeletonTimer = 0;
+
+const clearRetroSkeletons = () => {
+    window.clearTimeout(retroSkeletonTimer);
+    retroSkeletonTimer = 0;
+    retroCatalog.removeAttribute("aria-busy");
+    retroCatalog.querySelectorAll(".retro-card--loading").forEach(card => card.remove());
+};
+
+const showRetroSkeletons = () => {
+    retroCatalog.setAttribute("aria-busy", "true");
+    retroSkeletonTimer = window.setTimeout(() => {
+        if (!retroGamesLoading || retroCatalog.childElementCount) return;
+
+        const skeletons = document.createDocumentFragment();
+        for (let index = 0; index < 6; index += 1) {
+            const card = document.createElement("article");
+            card.className = "retro-card retro-card--loading";
+            card.setAttribute("aria-hidden", "true");
+            const artwork = document.createElement("div");
+            artwork.className = "retro-card__artwork retro-card__artwork--loading";
+            const body = document.createElement("div");
+            body.className = "retro-card__body";
+            const title = document.createElement("span");
+            title.className = "retro-card__loading-line";
+            const footer = document.createElement("span");
+            footer.className = "retro-card__loading-line retro-card__loading-line--short";
+            body.append(title, footer);
+            card.append(artwork, body);
+            skeletons.appendChild(card);
+        }
+        retroCatalog.appendChild(skeletons);
+    }, 140);
+};
+
 const renderRetroGames = () => {
+    clearRetroSkeletons();
+    retroStatus.removeAttribute("data-loading");
     const query = retroSearch.value.trim().toLocaleLowerCase();
     const filteredGames = retroGames
         .map((game, index) => ({ game, index }))
@@ -181,6 +218,8 @@ const renderRetroGames = () => {
         ));
 
     retroCatalog.replaceChildren();
+    const retroFilterCount = document.getElementById("retro-filter-count");
+    if (retroFilterCount) retroFilterCount.textContent = String(filteredGames.length);
     for (const { game, index } of filteredGames) {
         const card = document.createElement("article");
         card.className = "retro-card";
@@ -191,8 +230,12 @@ const renderRetroGames = () => {
 
         const fallback = document.createElement("div");
         fallback.className = "retro-card__fallback";
-        fallback.innerHTML = '<i class="bi bi-controller"></i><span>N64</span>';
-        fallback.querySelector("span").textContent = game.systemShort;
+        const fallbackIcon = document.createElement("i");
+        fallbackIcon.className = "bi bi-controller";
+        fallbackIcon.setAttribute("aria-hidden", "true");
+        const fallbackLabel = document.createElement("span");
+        fallbackLabel.textContent = game.systemShort;
+        fallback.append(fallbackIcon, fallbackLabel);
         artwork.append(fallback);
 
         if (game.coverUrl) {
@@ -217,13 +260,35 @@ const renderRetroGames = () => {
         title.className = "retro-card__title";
         title.textContent = game.title;
 
+        const platform = document.createElement("span");
+        platform.className = "retro-card__platform";
+        platform.setAttribute("aria-label", `Platform: ${game.system}`);
+        platform.title = game.system;
+
+        const platformIcon = document.createElement("i");
+        platformIcon.className = "bi bi-controller";
+        platformIcon.setAttribute("aria-hidden", "true");
+        const platformLabel = document.createElement("span");
+        platformLabel.textContent = game.systemShort;
+        platform.append(platformIcon, platformLabel);
+
         const playButton = document.createElement("button");
         playButton.type = "button";
-        playButton.className = "button button--primary";
+        playButton.className = "retro-card__play";
         playButton.dataset.retroGameIndex = String(index);
-        playButton.innerHTML = 'Play <i class="bi bi-play-fill" aria-hidden="true"></i>';
+        const playIcon = document.createElement("i");
+        playIcon.className = "bi bi-play-fill";
+        playIcon.setAttribute("aria-hidden", "true");
+        const playLabel = document.createElement("span");
+        playLabel.textContent = "Play";
+        playButton.setAttribute("aria-label", `Play ${game.title}`);
+        playButton.append(playLabel, playIcon);
 
-        body.append(title, playButton);
+        const footer = document.createElement("div");
+        footer.className = "retro-card__footer";
+        footer.append(platform, playButton);
+
+        body.append(title, footer);
         card.append(artwork, body);
         retroCatalog.append(card);
     }
@@ -333,6 +398,8 @@ const stopRetroGame = () => {
     }
 
     retroPlayer.hidden = true;
+    const retroLayout = retroPlayer.closest(".retro-view")?.querySelector(".retro-layout");
+    if (retroLayout) retroLayout.hidden = false;
     retroCatalog.hidden = false;
     retroStatus.hidden = false;
     retroPlayerStatus.hidden = true;
@@ -350,6 +417,8 @@ const startRetroGame = game => {
     retroCatalog.hidden = true;
     retroStatus.hidden = true;
     retroPlayer.hidden = false;
+    const retroLayout = retroPlayer.closest(".retro-view")?.querySelector(".retro-layout");
+    if (retroLayout) retroLayout.hidden = true;
     retroPlayerFrame.srcdoc = createPlayerDocument(game, retroEmulator);
     retroPlayerStartTimeout = window.setTimeout(() => {
         retroPlayerStatus.dataset.state = "error";
@@ -362,7 +431,9 @@ const startRetroGame = game => {
 const loadRetroGames = async () => {
     if (retroGamesLoaded || retroGamesLoading) return;
     retroGamesLoading = true;
+    showRetroSkeletons();
     retroStatus.hidden = false;
+    retroStatus.dataset.loading = "true";
     retroStatus.textContent = "Loading games…";
 
     try {
@@ -389,6 +460,8 @@ const loadRetroGames = async () => {
         renderRetroGames();
     } catch (error) {
         console.error("Could not load retro games:", error);
+        clearRetroSkeletons();
+        retroStatus.removeAttribute("data-loading");
         retroStatus.textContent = "Could not load the retro games catalog. Please try again.";
         window.showAppNotice("Could not load the retro games catalog.", "error");
     } finally {
@@ -397,6 +470,7 @@ const loadRetroGames = async () => {
 };
 
 retroSearch.addEventListener("input", renderRetroGames);
+retroLocalRomButton.addEventListener("click", () => retroLocalRom.click());
 retroPlatformNav.addEventListener("click", event => {
     const button = event.target instanceof Element
         ? event.target.closest("button")

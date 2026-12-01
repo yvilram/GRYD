@@ -10,3 +10,65 @@
 @use "roadmap";
 @use "home";
 
+.site-main {
+    width: min(1320px, calc(100% - 96px));
+    margin: 0 auto;
+}
+
+.view {
+    min-width: 0;
+}
+
+.collection-view,
+.home-view {
+    width: 100%;
+}
+
+.game-grid,
+.retro-catalog,
+.roadmap-grid,
+.developer-grid {
+    min-width: 0;
+}
+
+@media (max-width: 1100px) {
+    .site-main {
+        width: min(100% - 48px, 1320px);
+    }
+
+    .roadmap-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 760px) {
+    .site-main {
+        width: min(100% - 32px, 1320px);
+    }
+
+    .collection-view__header,
+    .developer-card__header {
+        align-items: flex-start;
+    }
+
+    .roadmap-grid,
+    .developer-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .developer-card--wide {
+        grid-column: auto;
+    }
+}
+
+@media (max-width: 460px) {
+    .site-main {
+        width: calc(100% - 24px);
+    }
+
+    .roadmap-dialog,
+    .roadmap-icon-picker {
+        width: calc(100% - 16px);
+    }
+}
+

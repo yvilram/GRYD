@@ -19,6 +19,31 @@ const appNotice = document.getElementById("app-notice");
 let appNoticeTimer = 0;
 let currentRouteKey = null;
 
+const viewStore = Object.create(null);
+
+window.grydViewStore = {
+    get(viewId) {
+        if (!viewStore[viewId]) {
+            viewStore[viewId] = {
+                initialized: false,
+                loading: false,
+                data: null,
+                lastFetchedAt: null,
+                filters: null,
+                scrollPosition: 0,
+                requestController: null,
+                invalidationKey: null
+            };
+        }
+        return viewStore[viewId];
+    },
+    invalidate(viewId, key = Date.now()) {
+        const state = this.get(viewId);
+        state.invalidationKey = key;
+        state.lastFetchedAt = null;
+    }
+};
+
 const routeScrollPositions = new Map();
 
 if ("scrollRestoration" in window.history) {
@@ -101,6 +126,8 @@ const renderRoute = (route, game = null) => {
     document.querySelectorAll("[data-view]").forEach(view => {
         view.hidden = view.id !== activeViewId;
     });
+
+    window.grydViewStore.get(activeViewId);
 
     if (activeRoute === "game") {
         const backLink = document.getElementById("game-detail-back");
@@ -191,6 +218,17 @@ const navigateToRoute = (
     renderRoute(route);
 };
 
+document.getElementById("site-game-search").addEventListener("submit", event => {
+    event.preventDefault();
+    const query = document.getElementById("catalog-search").value.trim();
+    if (!query) return;
+
+    const catalogSearch = document.getElementById("catalog-search");
+    catalogSearch.value = query;
+    navigateToRoute("explore");
+    catalogSearch.dispatchEvent(new Event("input", { bubbles: true }));
+});
+
 // Restore the current route when browser history changes.
 const restoreRouteFromUrl = () => {
     const route = window.location.hash.slice(1);
@@ -210,7 +248,7 @@ const restoreRouteFromUrl = () => {
             slug: gameMatch[2],
             missionId: gameMatch[3] || null,
             returnRoute: query.get("from") === "library" ? "library" : "explore",
-            tabId: ["overview", "missions", "media", "related", "platforms", "more"]
+            tabId: ["overview", "missions", "media", "related", "achievements", "prices", "requirements", "platforms", "more"]
                 .includes(query.get("tab"))
                 ? query.get("tab")
                 : null,

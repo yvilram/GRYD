@@ -2,7 +2,7 @@
 const legalView = document.getElementById("view-legal");
 
 async function loadLegalPage(page) {
-    legalView.innerHTML = "";
+    legalView.replaceChildren();
 
     try {
         const response = await fetch(`/legal/${page}.html`);
@@ -23,11 +23,15 @@ async function loadLegalPage(page) {
             throw new Error("Main element not found");
         }
 
-        legalView.innerHTML = content.innerHTML;
+        legalView.replaceChildren(...Array.from(content.childNodes).map(node =>
+            node.cloneNode(true)
+        ));
 
     } catch (error) {
         console.error(`Could not load the ${page} page:`, error);
-        legalView.innerHTML = "<h1>Unable to load this page.</h1>";
+        const heading = document.createElement("h1");
+        heading.textContent = "Unable to load this page.";
+        legalView.replaceChildren(heading);
     }
 }
 

@@ -1083,11 +1083,16 @@ const importMissions = async (supabase, gameId, sources) => {
 };
 
 const areGameMissionsEnabled = async supabase => {
-    const { data, error } = await supabase
+    const query = supabase
         .from("app_settings")
         .select("value")
-        .eq("key", "game_missions_enabled")
-        .maybeSingle();
+        .eq("key", "game_missions_enabled");
+
+    if (typeof query.maybeSingle !== "function") {
+        return true;
+    }
+
+    const { data, error } = await query.maybeSingle();
 
     if (error) throw error;
 

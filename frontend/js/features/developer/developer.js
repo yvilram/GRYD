@@ -7,6 +7,28 @@ const developerStatus =
 const developerDashboard =
     document.getElementById("developer-dashboard");
 
+const developerDashboardLoading =
+    document.getElementById("developer-dashboard-loading");
+
+let developerDashboardSkeletonTimer = 0;
+let developerDashboardRequestInProgress = false;
+
+const clearDeveloperDashboardLoading = () => {
+    window.clearTimeout(developerDashboardSkeletonTimer);
+    developerDashboardSkeletonTimer = 0;
+    developerDashboardLoading.hidden = true;
+};
+
+const scheduleDeveloperDashboardLoading = () => {
+    window.clearTimeout(developerDashboardSkeletonTimer);
+    developerDashboardSkeletonTimer = window.setTimeout(() => {
+        if (!document.getElementById("view-developer").hidden &&
+            !developerDashboardLoaded) {
+            developerDashboardLoading.hidden = false;
+        }
+    }, 140);
+};
+
 const localUploadToggle =
     document.getElementById("developer-local-upload");
 
@@ -548,10 +570,20 @@ const loadDeveloperSettings = async () => {
 };
 
 const loadDeveloperDashboard = async () => {
+    if (developerDashboardLoaded) return;
+    if (developerDashboardRequestInProgress) {
+        scheduleDeveloperDashboardLoading();
+        return;
+    }
+    developerDashboardRequestInProgress = true;
 
-    developerStatus.hidden = true;
+    clearDeveloperDashboardLoading();
+    developerStatus.hidden = false;
+    developerStatus.classList.add("visually-hidden");
+    developerStatus.removeAttribute("data-loading");
     developerStatus.textContent = "Loading developer data…";
-    developerDashboard.hidden = false;
+    developerDashboard.hidden = true;
+    scheduleDeveloperDashboardLoading();
 
     localUploadToggle.disabled = true;
     gameMissionsToggle.disabled = true;
@@ -566,6 +598,7 @@ const loadDeveloperDashboard = async () => {
         );
 
         if (response.status === 401) {
+            clearDeveloperDashboardLoading();
             developerDashboardLoaded = false;
             developerNavigation.hidden = true;
             navigateToRoute("login", { replace: true });
@@ -573,6 +606,7 @@ const loadDeveloperDashboard = async () => {
         }
 
         if (response.status === 403) {
+            clearDeveloperDashboardLoading();
             developerDashboardLoaded = false;
             developerNavigation.hidden = true;
             navigateToRoute("home", { replace: true });
@@ -613,10 +647,13 @@ const loadDeveloperDashboard = async () => {
 
         await loadDeveloperSettings();
 
+        clearDeveloperDashboardLoading();
         developerStatus.hidden = true;
+        developerStatus.classList.remove("visually-hidden");
         developerDashboard.hidden = false;
         developerDashboardLoaded = true;
     } catch (error) {
+        clearDeveloperDashboardLoading();
         console.error(
             "Could not load developer dashboard:",
             error
@@ -625,9 +662,13 @@ const loadDeveloperDashboard = async () => {
         developerDashboardLoaded = false;
 
         developerStatus.hidden = false;
+        developerStatus.classList.remove("visually-hidden");
+        developerStatus.removeAttribute("data-loading");
         developerStatus.textContent =
             "Could not load developer information.";
         developerDashboard.hidden = true;
+    } finally {
+        developerDashboardRequestInProgress = false;
     }
 };
 
@@ -1199,6 +1240,7 @@ document.addEventListener(
     async ({ detail: { route } }) => {
         if (route !== "developer") {
             stopDeveloperHealthPolling();
+            clearDeveloperDashboardLoading();
             return;
         }
 

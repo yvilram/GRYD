@@ -47,6 +47,7 @@ const PLATFORM_FAMILIES = [
 
 let savedGames = [];
 let isLibraryLoaded = false;
+let isLibraryLoading = false;
 let catalogOffset = 0;
 let isCatalogLoading = false;
 let catalogScrollObserver = null;
@@ -339,18 +340,27 @@ const loadCatalogFilterOptions = async () => {
         const [genres, themes, platforms] = requests;
         if (genres.status === "fulfilled") {
             renderCatalogOptions("catalog-genre-options", genres.value, "genres");
+            renderCatalogOptions("library-genre-options", genres.value, "genres");
         } else {
             genreOptions.textContent = "Could not load genres.";
+            document.getElementById("library-genre-options").textContent =
+                "Could not load genres.";
         }
         if (themes.status === "fulfilled") {
             renderCatalogOptions("catalog-theme-options", themes.value, "themes");
+            renderCatalogOptions("library-theme-options", themes.value, "themes");
         } else {
             themeOptions.textContent = "Could not load themes.";
+            document.getElementById("library-theme-options").textContent =
+                "Could not load themes.";
         }
         if (platforms.status === "fulfilled") {
             renderCatalogOptions("catalog-platform-options", platforms.value, "platforms");
+            renderCatalogOptions("library-platform-options", platforms.value, "platforms");
         } else {
             platformOptions.textContent = "Could not load platforms.";
+            document.getElementById("library-platform-options").textContent =
+                "Could not load platforms.";
         }
 
         const failedRequests = requests.filter(result => result.status === "rejected");
@@ -454,17 +464,20 @@ const resetCatalogResults = () => {
     isCatalogLoading = false;
     catalogOffset = 0;
     hasMoreCatalogGames = true;
-    document.getElementById("game-catalog").replaceChildren();
+    const catalog = document.getElementById("game-catalog");
+    clearGameGridLoading(catalog);
+    catalog.replaceChildren();
     document.getElementById("catalog-empty-state").hidden = true;
     const loadMoreButton = document.getElementById("catalog-load-more");
     loadMoreButton.hidden = true;
     loadMoreButton.disabled = false;
+    delete loadMoreButton.dataset.loading;
 };
 
 // Keep status totals, visible cards, and the empty message in sync.
 const refreshLibraryView = () => {
     const library = document.getElementById("game-library");
-    const cards = [...library.querySelectorAll(".game-card")];
+    const cards = [...library.querySelectorAll(".game-card:not(.game-card--loading)")];
     const counts = new Map(LIBRARY_STATUS_FILTERS.map(([status]) => [status, 0]));
 
     cards.sort((first, second) => {
@@ -488,12 +501,26 @@ const refreshLibraryView = () => {
     });
     cards.forEach(card => library.appendChild(card));
 
+    const genreIds = new Set([...document.querySelectorAll("#library-genre-options input:checked")].map(input => input.value));
+    const themeIds = new Set([...document.querySelectorAll("#library-theme-options input:checked")].map(input => input.value));
+    const platformIds = new Set([...document.querySelectorAll("#library-platform-options input:checked")].map(input => input.value));
+    const yearFrom = Number(document.getElementById("library-year-from")?.value || 0);
+    const yearTo = Number(document.getElementById("library-year-to")?.value || 0);
+
     cards.forEach(card => {
         const status = card.querySelector(".game-card__status").value;
         counts.set(status, (counts.get(status) || 0) + 1);
         const matchesStatus = activeLibraryStatus === "all" || status === activeLibraryStatus;
         const matchesSearch = card.dataset.gameName.includes(activeLibrarySearch);
-        card.hidden = !matchesStatus || !matchesSearch;
+        const releaseYear = Number(card.dataset.releaseYear || 0);
+        const matchesYear = (!yearFrom || releaseYear >= yearFrom) && (!yearTo || releaseYear <= yearTo);
+        const cardGenreIds = new Set((card.dataset.genreIds || "").split(",").filter(Boolean));
+        const cardThemeIds = new Set((card.dataset.themeIds || "").split(",").filter(Boolean));
+        const cardPlatformIds = new Set((card.dataset.platformIds || "").split(",").filter(Boolean));
+        const matchesGenres = !genreIds.size || [...genreIds].every(id => cardGenreIds.has(id));
+        const matchesThemes = !themeIds.size || [...themeIds].every(id => cardThemeIds.has(id));
+        const matchesPlatforms = !platformIds.size || [...platformIds].every(id => cardPlatformIds.has(id));
+        card.hidden = !(matchesStatus && matchesSearch && matchesYear && matchesGenres && matchesThemes && matchesPlatforms);
     });
     counts.set("all", cards.length);
 
@@ -513,7 +540,8 @@ const refreshLibraryView = () => {
         });
 
     const emptyState = document.getElementById("library-empty-state");
-    emptyState.hidden = cards.some(card => !card.hidden);
+    emptyState.hidden = library.getAttribute("aria-busy") === "true" ||
+        cards.some(card => !card.hidden);
     if (!emptyState.hidden) {
         const filterLabel = LIBRARY_STATUS_FILTERS.find(
             ([status]) => status === activeLibraryStatus
@@ -601,15 +629,18 @@ const createGameRoute = (game, returnRoute = "explore", state = {}) => {
 
 const GAME_DETAIL_TABS = [
     { id: "overview", label: "Overview" },
+    { id: "media", label: "Media" },
     { id: "missions", label: "Missions" },
     { id: "achievements", label: "Achievements" },
     { id: "prices", label: "Prices" },
-    { id: "requirements", label: "PC Requirements" },
-    { id: "media", label: "Gallery" },
-    { id: "related", label: "Related content" },
+    { id: "requirements", label: "System requirements" },
     { id: "platforms", label: "Platforms" },
-    { id: "more", label: "More" }
+    { id: "related", label: "Related" }
 ];
+
+const normalizeGameDetailTab = tabId => tabId === "more"
+    ? "related"
+    : tabId;
 
 let gameDetailController = null;
 let currentGameDetail = null;
@@ -646,8 +677,8 @@ const loadGameDetailState = gameId => {
         const state = JSON.parse(stored);
         if (!state || typeof state !== "object") return null;
         return {
-            tab: GAME_DETAIL_TABS.some(tab => tab.id === state.tab)
-                ? state.tab
+            tab: GAME_DETAIL_TABS.some(tab => tab.id === normalizeGameDetailTab(state.tab))
+                ? normalizeGameDetailTab(state.tab)
                 : null,
             scrollY: Number.isFinite(state.scrollY) && state.scrollY >= 0
                 ? state.scrollY
@@ -980,7 +1011,17 @@ const renderPlaytimePlaceholder = (howlongtobeat, loading, failed) => {
         const value = document.createElement("p");
         value.classList.add("game-detail-playtime__value");
         const hours = formatPlaytimeHours(howlongtobeat?.[key]);
-        value.textContent = hours || "—";
+        const number = document.createElement("span");
+        number.className = "game-detail-playtime__number";
+        number.textContent = hours ? hours.replace(/ hours?$/, "") : "—";
+        value.appendChild(number);
+        if (hours) {
+            const unit = document.createElement("span");
+            unit.className = "game-detail-playtime__unit";
+            unit.textContent = "h";
+            value.appendChild(unit);
+        }
+        value.setAttribute("aria-label", hours ? `${label}: ${hours}` : `${label}: not available`);
         const status = document.createElement("span");
         status.classList.add("game-detail-playtime__status");
         status.textContent = loading
@@ -990,7 +1031,7 @@ const renderPlaytimePlaceholder = (howlongtobeat, loading, failed) => {
                 : hours
                     ? "HowLongToBeat estimate"
                     : "Not available";
-        card.append(title, value, status);
+        card.append(value, title, status);
         estimates.appendChild(card);
     });
 
@@ -1008,15 +1049,134 @@ const getGameCompaniesByRole = (game, role) => {
         .filter(Boolean);
 };
 
+const renderGameDetailHeading = (game, steamMetadata) => {
+    const heading = document.querySelector(".game-detail-heading");
+    const title = document.getElementById("game-route-title");
+    const detailRating = document.getElementById("game-detail-rating");
+    const ratings = detailRating.parentElement;
+    const release = document.getElementById("game-detail-release");
+
+    title.textContent = game.name;
+
+    const bannerImageId = [
+        ...(Array.isArray(game.artworks) ? game.artworks : []),
+        ...(Array.isArray(game.screenshots) ? game.screenshots : [])
+    ].find(image => typeof image?.image_id === "string" && image.image_id)?.image_id ||
+        game.cover?.image_id;
+
+    if (bannerImageId) {
+        const bannerUrl =
+            `https://images.igdb.com/igdb/image/upload/t_1080p/${encodeURIComponent(bannerImageId)}.jpg`;
+        heading.style.setProperty("--game-detail-banner", `url("${bannerUrl}")`);
+    } else {
+        heading.style.removeProperty("--game-detail-banner");
+    }
+
+    const totalRating = Number(game.total_rating);
+    const hasRating = game.total_rating !== null &&
+        game.total_rating !== undefined &&
+        Number.isFinite(totalRating);
+    const formattedRating = hasRating ? String(Math.round(totalRating)) : "—";
+    const ratingLabel = document.createElement("span");
+    ratingLabel.className = "game-detail-heading__rating-label";
+    ratingLabel.textContent = "IGDB";
+    const ratingValue = document.createElement("strong");
+    ratingValue.className = "game-detail-heading__rating-value";
+    ratingValue.textContent = formattedRating;
+    detailRating.replaceChildren(ratingLabel, ratingValue);
+
+    const ratingOutOfTen = hasRating ? totalRating / 10 : null;
+    detailRating.dataset.ratingLevel = !hasRating
+        ? "none"
+        : ratingOutOfTen >= 10
+            ? "perfect"
+            : ratingOutOfTen >= 8
+                ? "great"
+                : ratingOutOfTen >= 6
+                    ? "good"
+                    : ratingOutOfTen >= 4
+                        ? "fair"
+                        : "low";
+
+    const ratingCount = Number(game.total_rating_count);
+    const hasRatingCount = Number.isFinite(ratingCount) && ratingCount > 0;
+    detailRating.setAttribute(
+        "aria-label",
+        hasRating
+            ? `IGDB rating ${formattedRating} out of 100` +
+                `${hasRatingCount ? ` from ${new Intl.NumberFormat("en").format(ratingCount)} votes` : ""}`
+            : "No IGDB rating available"
+    );
+    detailRating.title = detailRating.getAttribute("aria-label");
+
+    ratings.querySelector("#game-detail-metacritic")?.remove();
+    const metacritic = steamMetadata?.metacritic;
+    if (metacritic && Number.isFinite(Number(metacritic.score))) {
+        const metacriticRating = document.createElement("a");
+        metacriticRating.id = "game-detail-metacritic";
+        metacriticRating.classList.add(
+            "game-detail-heading__rating",
+            "game-detail-heading__rating--metacritic"
+        );
+        metacriticRating.setAttribute(
+            "aria-label",
+            `Metacritic score ${metacritic.score} out of 100`
+        );
+        metacriticRating.title = `Metacritic score: ${metacritic.score}/100`;
+        if (metacritic.url) {
+            metacriticRating.href = metacritic.url;
+            metacriticRating.target = "_blank";
+            metacriticRating.rel = "noopener noreferrer";
+        }
+
+        const metacriticLabel = document.createElement("span");
+        metacriticLabel.className = "game-detail-heading__rating-label";
+        metacriticLabel.textContent = "Metacritic";
+        const metacriticValue = document.createElement("strong");
+        metacriticValue.className = "game-detail-heading__rating-value";
+        metacriticValue.textContent = String(metacritic.score);
+        metacriticRating.append(metacriticLabel, metacriticValue);
+        ratings.appendChild(metacriticRating);
+    }
+
+    const publishers = getGameCompaniesByRole(game, "publisher");
+    const releaseYear = Number(game.first_release_date) > 0
+        ? new Date(Number(game.first_release_date) * 1000).getUTCFullYear()
+        : null;
+    const publisherYear = document.createElement("span");
+    publisherYear.className = "game-detail-heading__publisher";
+    publisherYear.textContent =
+        `${publishers[0] || "Publisher not listed"} · ${releaseYear || "Release date TBA"}`;
+
+    release.replaceChildren(publisherYear);
+    (Array.isArray(game.genres) ? game.genres : [])
+        .map(gameItemName)
+        .filter(Boolean)
+        .slice(0, 3)
+        .forEach(genre => {
+            const badge = document.createElement("span");
+            badge.className = "game-detail-heading__genre";
+            badge.textContent = genre;
+            release.appendChild(badge);
+        });
+};
+
 const renderOverviewTab = game => {
     const details = document.createElement("div");
     details.classList.add("game-detail-overview");
-    details.appendChild(renderPlaytimePlaceholder(
+
+    const main = document.createElement("div");
+    main.className = "game-detail-overview__main";
+    main.appendChild(createDetailSection("Story", renderGameStory(game)));
+
+    const sidebar = document.createElement("aside");
+    sidebar.className = "game-detail-overview__sidebar";
+    sidebar.setAttribute("aria-label", "Game quick information");
+    sidebar.appendChild(renderPlaytimePlaceholder(
         currentGameDetail.playtime,
         currentGameDetail.playtimeLoading,
         currentGameDetail.playtimeFailed
     ));
-    details.appendChild(createDetailSection("Story", renderGameStory(game)));
 
     const platformFamilies = getPlatformFamilies(
         Array.isArray(game.platforms) ? game.platforms : []
@@ -1044,7 +1204,7 @@ const renderOverviewTab = game => {
         empty.textContent = "Platform information is not available yet.";
         platforms.appendChild(empty);
     }
-    details.appendChild(createDetailSection("Platforms", platforms));
+    sidebar.appendChild(createDetailSection("Platforms", platforms));
 
     const fields = [
         ["Genres", game.genres],
@@ -1061,7 +1221,7 @@ const renderOverviewTab = game => {
         const term = document.createElement("h3");
         term.textContent = label;
         row.append(term, createNameList(items));
-        details.appendChild(row);
+        sidebar.appendChild(row);
     });
     const controllerSupport =
         currentGameDetail?.steamMetadata?.controllerSupport;
@@ -1091,7 +1251,7 @@ const renderOverviewTab = game => {
 
         value.append(icon, label);
         row.append(term, value);
-        details.appendChild(row);
+        sidebar.appendChild(row);
     }
 
     const supportedLanguages =
@@ -1131,9 +1291,10 @@ const renderOverviewTab = game => {
         });
 
         row.append(term, list);
-        details.appendChild(row);
+        sidebar.appendChild(row);
     }
 
+    details.append(main, sidebar);
     return details;
 };
 
@@ -1624,6 +1785,7 @@ const loadGameMissionPage = async (game, missionId, controller) => {
     title.textContent = "Loading mission…";
     meta.textContent = game.name;
     article.textContent = "Loading mission content…";
+    article.dataset.loading = "true";
     sidebar.replaceChildren();
     sidebar.hidden = true;
     attribution.replaceChildren();
@@ -1654,6 +1816,7 @@ const loadGameMissionPage = async (game, missionId, controller) => {
         meta.replaceChildren(category, gameLabel);
         const backLabel = document.getElementById("game-mission-page-back-label");
         backLabel.textContent = `Back to ${game.name}`;
+        article.removeAttribute("data-loading");
         article.replaceChildren(createMissionArticleContent(
             result.article_content,
             result.media
@@ -1750,6 +1913,7 @@ const loadGameMissionPage = async (game, missionId, controller) => {
         console.error(`Could not load mission ${missionId}:`, error);
         if (controller.signal.aborted ||
             Number(currentGameDetail?.game.id) !== Number(game.id)) return;
+        article.removeAttribute("data-loading");
         title.textContent = "Mission unavailable";
         article.replaceChildren();
         const message = document.createElement("p");
@@ -2187,9 +2351,11 @@ const renderIGNMissionView = (game, checklist, task, controller) => {
     }
     sidebar.hidden = sidebar.childElementCount === 0;
 
+    article.removeAttribute("data-loading");
     if (!selectedGuide) {
         article.textContent = "No guide article is available for this mission.";
     } else if (guideState.loading || !guideState.loaded) {
+        article.dataset.loading = "true";
         article.textContent = "Loading guide content…";
     } else if (guideState.error) {
         article.textContent = "This mission guide could not be loaded from IGN.";
@@ -2284,6 +2450,7 @@ const renderMissionsTab = (game, controller) => {
         if (checklistState.loading) {
             const loading = document.createElement("p");
             loading.classList.add("game-detail-muted");
+            loading.dataset.loading = "true";
             loading.textContent = "Loading missions…";
             checklistContent.appendChild(loading);
         } else if (checklistState.error) {
@@ -2459,8 +2626,9 @@ const renderAchievementsTab = (game, controller) => {
         !detail.achievementsLoaded
     ) {
         const loading = document.createElement("p");
-        loading.classList.add("game-detail-muted");
-        loading.textContent = "Loading achievements…";
+        loading.classList.add("game-detail-muted", "game-detail-loading");
+        loading.dataset.loading = "true";
+        loading.textContent = "Loading Steam achievements…";
         content.appendChild(loading);
 
         return content;
@@ -2627,8 +2795,9 @@ const renderPricesTab = (game, controller) => {
 
     if (detail.pricesLoading || !detail.pricesLoaded) {
         const loading = document.createElement("p");
-        loading.classList.add("game-detail-muted");
-        loading.textContent = "Loading prices…";
+        loading.classList.add("game-detail-muted", "game-detail-loading");
+        loading.dataset.loading = "true";
+        loading.textContent = "Loading current prices…";
         content.appendChild(loading);
         return content;
     }
@@ -2728,11 +2897,15 @@ const renderPricesTab = (game, controller) => {
         link.target = "_blank";
         link.rel = "noopener noreferrer";
 
-        link.innerHTML = `
-            <i class="bi bi-cart3" aria-hidden="true"></i>
-            <span>View deal</span>
-            <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i>
-        `;
+        const cartIcon = document.createElement("i");
+        cartIcon.className = "bi bi-cart3";
+        cartIcon.setAttribute("aria-hidden", "true");
+        const linkLabel = document.createElement("span");
+        linkLabel.textContent = "View deal";
+        const externalIcon = document.createElement("i");
+        externalIcon.className = "bi bi-box-arrow-up-right";
+        externalIcon.setAttribute("aria-hidden", "true");
+        link.append(cartIcon, linkLabel, externalIcon);
 
         card.append(
             store,
@@ -2762,11 +2935,35 @@ const renderRequirementsTab = requirements => {
         const specs = document.createElement("div");
         specs.classList.add("game-detail-requirements__specs");
 
-        specs.innerHTML = html;
+        const parsedRequirements = new DOMParser().parseFromString(html, "text/html");
+        const allowedRequirementsTags = new Set([
+            "A", "B", "BR", "DIV", "EM", "H2", "H3", "LI", "OL", "P", "SPAN", "STRONG", "UL"
+        ]);
+        const appendRequirementNode = (parent, node) => {
+            if (node.nodeType === Node.TEXT_NODE) {
+                parent.appendChild(document.createTextNode(node.textContent));
+                return;
+            }
+            if (node.nodeType !== Node.ELEMENT_NODE || !allowedRequirementsTags.has(node.tagName)) return;
 
-        specs.querySelectorAll(
-            "script, style, iframe, object, embed"
-        ).forEach(element => element.remove());
+            const element = document.createElement(node.tagName.toLowerCase());
+            if (node.tagName === "A") {
+                try {
+                    const url = new URL(node.getAttribute("href") || "", window.location.href);
+                    if (url.protocol !== "https:") return;
+                    element.href = url.href;
+                    element.target = "_blank";
+                    element.rel = "noopener noreferrer";
+                } catch {
+                    return;
+                }
+            }
+            Array.from(node.childNodes).forEach(child => appendRequirementNode(element, child));
+            parent.appendChild(element);
+        };
+        Array.from(parsedRequirements.body.childNodes).forEach(node =>
+            appendRequirementNode(specs, node)
+        );
 
         // Steam suele incluir "Minimum:" / "Recommended:"
         // dentro del propio contenido. Ya tenemos nuestro título.
@@ -2805,6 +3002,7 @@ const renderRequirementsTab = requirements => {
 
 const renderGameDetailTab = tabId => {
     if (!currentGameDetail) return;
+    tabId = normalizeGameDetailTab(tabId);
     const game = currentGameDetail.game;
     const media = currentGameDetail.media;
     const panel = document.getElementById("game-detail-panel");
@@ -2894,7 +3092,7 @@ const renderGameDetailTabs = () => {
 
             if (
                 id === "achievements" &&
-                !currentGameDetail?.steamMetadata?.achievements?.available
+                currentGameDetail?.steamMetadata?.achievements?.available === false
             ) {
                 return false;
             }
@@ -2902,6 +3100,17 @@ const renderGameDetailTabs = () => {
             if (
                 id === "requirements" &&
                 !currentGameDetail?.requirements?.available
+            ) {
+                return false;
+            }
+
+            if (id === "prices" && currentGameDetail?.prices?.available === false) {
+                return false;
+            }
+
+            if (
+                id === "platforms" &&
+                !currentGameDetail?.game?.platforms?.length
             ) {
                 return false;
             }
@@ -2921,10 +3130,33 @@ const renderGameDetailTabs = () => {
         });
 };
 
-const showGameDetailMessage = (message, isError = false) => {
+const showGameDetailMessage = (message, isError = false, isLoading = false) => {
     const messageElement = document.getElementById("game-detail-message");
     messageElement.replaceChildren();
-    messageElement.dataset.type = isError ? "error" : "status";
+    messageElement.hidden = !message;
+    messageElement.dataset.type = isLoading ? "loading" : isError ? "error" : "status";
+    messageElement.setAttribute("aria-busy", String(isLoading));
+
+    if (isLoading) {
+        const loader = document.createElement("span");
+        loader.className = "game-detail-loading-screen";
+        const icon = document.createElement("span");
+        icon.className = "game-detail-loading-screen__icon";
+        icon.setAttribute("aria-hidden", "true");
+        const controller = document.createElement("i");
+        controller.className = "bi bi-controller";
+        icon.appendChild(controller);
+        const text = document.createElement("span");
+        text.className = "game-detail-loading-screen__text";
+        text.textContent = message;
+        const progress = document.createElement("span");
+        progress.className = "game-detail-loading-screen__progress";
+        progress.setAttribute("aria-hidden", "true");
+        loader.append(icon, text, progress);
+        messageElement.appendChild(loader);
+        return;
+    }
+
     const text = document.createElement("span");
     text.textContent = message;
     messageElement.appendChild(text);
@@ -3013,7 +3245,7 @@ const loadGameDetail = async (gameId, missionId = null, initialTabId = null) => 
     document.getElementById("game-detail-main").hidden = false;
     document.getElementById("game-mission-page").hidden = true;
     document.getElementById("game-detail-content").hidden = true;
-    showGameDetailMessage("Loading game details…");
+    showGameDetailMessage("Loading game details…", false, true);
 
     try {
         const [
@@ -3211,6 +3443,7 @@ const loadGameDetail = async (gameId, missionId = null, initialTabId = null) => 
             : "/assets/images/no-cover.png";
         cover.alt = `${game.name} cover`;
         cover.hidden = false;
+        renderGameDetailHeading(game, currentGameDetail.steamMetadata);
 
         activeGameDetailTab = missionId
             ? "missions"
@@ -3276,6 +3509,15 @@ const loadGamePlaytime = async (gameId, controller) => {
 };
 
 // Create a game card and wire its status and remove controls.
+const setCardFilterMetadata = (card, game) => {
+    card.dataset.releaseYear = String(game?.first_release_date
+        ? new Date(game.first_release_date * 1000).getUTCFullYear()
+        : 0);
+    card.dataset.genreIds = (game?.genres || []).map(item => String(gameItemId(item))).filter(Boolean).join(",");
+    card.dataset.themeIds = (game?.themes || []).map(item => String(gameItemId(item))).filter(Boolean).join(",");
+    card.dataset.platformIds = (game?.platforms || []).map(item => String(gameItemId(item))).filter(Boolean).join(",");
+};
+
 const createGameCard = (
     game,
     savedStatus = DEFAULT_GAME_STATUS,
@@ -3287,6 +3529,7 @@ const createGameCard = (
     card.dataset.gameId = String(game.id);
     card.dataset.gameName = game.name.toLocaleLowerCase();
     card.dataset.addedAt = String(Date.parse(addedAt) || 0);
+    setCardFilterMetadata(card, game);
 
     const cover = document.createElement("img");
     cover.classList.add("game-card__cover");
@@ -3295,49 +3538,6 @@ const createGameCard = (
         ? `https://images.igdb.com/igdb/image/upload/t_cover_big/${game.cover.image_id}.png`
         : "/assets/images/no-cover.png";
 
-    const rating = document.createElement("span");
-    rating.classList.add("game-card__rating");
-    const totalRating = Number(game.total_rating);
-    const hasRating = game.total_rating !== null &&
-        game.total_rating !== undefined &&
-        Number.isFinite(totalRating);
-    const ratingOutOfTen = hasRating ? totalRating / 10 : null;
-    const formattedRating = hasRating
-        ? Math.round(totalRating)
-        : "—";
-    rating.textContent = hasRating
-        ? `IGDB ${formattedRating}`
-        : "IGDB —";
-    rating.dataset.ratingLevel = !hasRating
-        ? "none"
-        : ratingOutOfTen >= 10
-            ? "perfect"
-            : ratingOutOfTen >= 8
-                ? "great"
-                : ratingOutOfTen >= 6
-                    ? "good"
-                    : ratingOutOfTen >= 4
-                        ? "fair"
-                        : "low";
-    rating.setAttribute(
-        "aria-label",
-        !hasRating
-            ? "No IGDB rating available"
-            : `IGDB rating ${formattedRating} out of 100`
-    );
-    const totalRatingCount = Number(game.total_rating_count);
-    const hasRatingCount = Number.isFinite(totalRatingCount) && totalRatingCount > 0;
-    rating.title = hasRating
-        ? `IGDB rating: ${rating.textContent}` +
-        `${hasRatingCount ? ` from ${new Intl.NumberFormat("en").format(totalRatingCount)} votes` : ""}`
-        : "No IGDB rating available";
-
-    const ratingMeta = document.createElement("p");
-    ratingMeta.classList.add("game-card__rating-meta");
-    ratingMeta.textContent = hasRatingCount
-        ? `IGDB · ${new Intl.NumberFormat("en").format(totalRatingCount)} votes`
-        : "IGDB · No votes yet";
-
     const media = document.createElement("div");
     media.classList.add("game-card__media");
     const coverLink = document.createElement("a");
@@ -3345,7 +3545,7 @@ const createGameCard = (
     coverLink.href = createGameRoute(game, returnRoute);
     coverLink.setAttribute("aria-label", `View details for ${game.name}`);
     coverLink.appendChild(cover);
-    media.append(coverLink, rating);
+    media.append(coverLink);
 
     const controls = document.createElement("div");
     controls.classList.add("game-card__controls");
@@ -3427,39 +3627,60 @@ const createGameCard = (
         ? String(new Date(releaseTimestamp * 1000).getUTCFullYear())
         : "Release date TBA";
 
-    const platforms = document.createElement("div");
-    platforms.classList.add("game-card__platforms");
-    platforms.setAttribute("aria-label", "Available platforms");
-    const platformFamilies = getPlatformFamilies(
-        Array.isArray(game.platforms) ? game.platforms : []
-    );
-    platforms.hidden = platformFamilies.length === 0;
-    platformFamilies.forEach(({ id, label, icon }) => {
-        const platform = document.createElement("span");
-        platform.classList.add("game-card__platform");
-        platform.dataset.platform = id;
-        platform.title = label;
-        platform.setAttribute("aria-label", label);
-
-        const platformIcon = document.createElement("i");
-        platformIcon.classList.add("bi", icon);
-        platformIcon.setAttribute("aria-hidden", "true");
-
-        const platformName = document.createElement("span");
-        platformName.textContent = label;
-        platform.append(platformIcon, platformName);
-        platforms.appendChild(platform);
-    });
-
     const details = document.createElement("div");
     details.classList.add("game-card__details");
-    details.append(releaseYear, controls, platforms);
+    details.append(releaseYear, controls);
 
     const body = document.createElement("div");
     body.classList.add("game-card__body");
-    body.append(title, ratingMeta, details);
+    body.append(title, details);
     card.append(media, body);
     return card;
+};
+
+const createGameLoadingCard = () => {
+    const card = document.createElement("article");
+    card.className = "game-card game-card--loading";
+    card.setAttribute("aria-hidden", "true");
+
+    const media = document.createElement("div");
+    media.className = "game-card__media game-card__media--loading";
+
+    const body = document.createElement("div");
+    body.className = "game-card__body";
+    for (let index = 0; index < 2; index += 1) {
+        const line = document.createElement("span");
+        line.className = "game-card__loading-line";
+        body.appendChild(line);
+    }
+
+    card.append(media, body);
+    return card;
+};
+
+const gameGridLoadingTimers = new WeakMap();
+
+const showGameGridLoading = (grid, count) => {
+    grid.setAttribute("aria-busy", "true");
+    if (grid.childElementCount) return;
+
+    const timer = window.setTimeout(() => {
+        if (grid.getAttribute("aria-busy") !== "true" || grid.childElementCount) return;
+
+        const skeletons = document.createDocumentFragment();
+        for (let index = 0; index < count; index += 1) {
+            skeletons.appendChild(createGameLoadingCard());
+        }
+        grid.appendChild(skeletons);
+    }, 140);
+    gameGridLoadingTimers.set(grid, timer);
+};
+
+const clearGameGridLoading = grid => {
+    window.clearTimeout(gameGridLoadingTimers.get(grid));
+    gameGridLoadingTimers.delete(grid);
+    grid.removeAttribute("aria-busy");
+    grid.querySelectorAll(".game-card--loading").forEach(card => card.remove());
 };
 
 const rememberCatalogCacheVersions = async ids => {
@@ -3646,6 +3867,7 @@ const updateGameDetailFromCachedGame = game => {
         `${game.name} cover`;
 
     cover.hidden = false;
+    renderGameDetailHeading(game, currentGameDetail.steamMetadata);
 
     const previousMediaIndex =
         currentGameMediaIndex;
@@ -3944,11 +4166,14 @@ const loadCatalogPage = async () => {
     if (isCatalogLoading || !hasMoreCatalogGames) return;
 
     isCatalogLoading = true;
+    const catalog = document.getElementById("game-catalog");
+    showGameGridLoading(catalog, 6);
     const generation = catalogGeneration;
     const controller = new AbortController();
     catalogRequestController = controller;
     const loadMoreButton = document.getElementById("catalog-load-more");
     loadMoreButton.disabled = true;
+    loadMoreButton.dataset.loading = "true";
     try {
         const params = new URLSearchParams({
             offset: String(catalogOffset),
@@ -3983,7 +4208,7 @@ const loadCatalogPage = async () => {
         const savedGamesById = new Map(
             savedGames.map(game => [Number(game.id), game])
         );
-        const catalog = document.getElementById("game-catalog");
+        clearGameGridLoading(catalog);
         games.forEach(game => {
             const card = createGameCard(
                 game,
@@ -4004,6 +4229,10 @@ const loadCatalogPage = async () => {
         updateCatalogEmptyState();
     } catch (error) {
         if (error.name !== "AbortError") {
+            clearGameGridLoading(catalog);
+            if (catalogOffset === 0) {
+                isCatalogLoaded = false;
+            }
             console.error("Could not load the game catalog:", error);
             const message = error.resource === "library"
                 ? "Could not load your library status. Please try again."
@@ -4020,6 +4249,8 @@ const loadCatalogPage = async () => {
         if (generation === catalogGeneration) {
             isCatalogLoading = false;
             loadMoreButton.disabled = false;
+            delete loadMoreButton.dataset.loading;
+            catalog.removeAttribute("aria-busy");
             if (catalogRequestController === controller) {
                 catalogRequestController = null;
             }
@@ -4121,26 +4352,27 @@ const openLibrary = async () => {
      * app:library-state-changed. Reuse the existing DOM after the
      * first successful load.
      */
+    if (isLibraryLoading) return;
     if (isLibraryLoaded) {
         refreshLibraryView();
         void revalidateCatalogCards();
         return;
     }
 
+    isLibraryLoading = true;
+    const library = document.getElementById("game-library");
+    showGameGridLoading(library, 4);
+
     try {
         const nextSavedGames =
             await fetchSavedGames();
-
-        const library =
-            document.getElementById(
-                "game-library"
-            );
 
         const fragment =
             document.createDocumentFragment();
 
         if (!nextSavedGames.length) {
             savedGames = [];
+            clearGameGridLoading(library);
             library.replaceChildren();
             refreshLibraryView();
             isLibraryLoaded = true;
@@ -4207,6 +4439,7 @@ const openLibrary = async () => {
          * has been prepared successfully.
          */
         savedGames = nextSavedGames;
+        clearGameGridLoading(library);
         library.replaceChildren(fragment);
 
         void rememberCatalogCacheVersions(
@@ -4216,6 +4449,7 @@ const openLibrary = async () => {
         refreshLibraryView();
         isLibraryLoaded = true;
     } catch (error) {
+        clearGameGridLoading(library);
         isLibraryLoaded = false;
 
         console.error(
@@ -4227,6 +4461,8 @@ const openLibrary = async () => {
             "Could not load your library. Check your connection and try again.",
             "error"
         );
+    } finally {
+        isLibraryLoading = false;
     }
 };
 
@@ -4325,6 +4561,7 @@ const initializeCatalog = async () => {
     });
     document.getElementById("catalog-search").addEventListener("input", () => {
         window.clearTimeout(catalogSearchTimer);
+        if (document.getElementById("view-explorer").hidden) return;
         catalogSearchTimer = window.setTimeout(() => {
             scheduleCatalogFilterApplication();
         }, 350);
@@ -4479,14 +4716,18 @@ const initializeCatalog = async () => {
             });
     });
     const libraryFilterToggle = document.getElementById("library-filters-toggle");
-    const libraryStatusFilters = document.getElementById("library-status-filters");
+    const libraryFilterPanel = document.getElementById("library-filter-panel");
     const setLibraryFiltersOpen = isOpen => {
-        libraryStatusFilters.dataset.open = String(isOpen);
+        libraryFilterPanel.dataset.open = String(isOpen);
         libraryFilterToggle.setAttribute("aria-expanded", String(isOpen));
     };
     libraryFilterToggle.addEventListener("click", () => {
         setLibraryFiltersOpen(libraryFilterToggle.getAttribute("aria-expanded") !== "true");
+        if (libraryFilterToggle.getAttribute("aria-expanded") === "true") {
+            loadCatalogFilterOptions();
+        }
     });
+    const libraryStatusFilters = document.getElementById("library-status-filters");
     libraryStatusFilters.addEventListener("click", event => {
         const button = event.target.closest("[data-library-status]");
         if (!button) return;
@@ -4495,6 +4736,24 @@ const initializeCatalog = async () => {
         refreshLibraryView();
         setLibraryFiltersOpen(false);
     });
+    const libraryFilterForm = document.getElementById("library-filters");
+    libraryFilterForm.addEventListener("change", () => {
+        refreshLibraryView();
+        const activeCount = libraryFilterForm.querySelectorAll("input:checked").length +
+            [...libraryFilterForm.querySelectorAll("input[type='number']")]
+                .filter(input => input.value !== "").length;
+        const count = document.getElementById("library-filter-count");
+        count.hidden = activeCount === 0;
+        count.textContent = String(activeCount);
+    });
+    libraryFilterForm.addEventListener("reset", () => {
+        window.requestAnimationFrame(() => refreshLibraryView());
+    });
+    document.getElementById("library-filter-apply").addEventListener("click", () => {
+        refreshLibraryView();
+        setLibraryFiltersOpen(false);
+    });
+
     document.getElementById("library-search").addEventListener("input", event => {
         activeLibrarySearch = event.target.value.trim().toLocaleLowerCase();
         refreshLibraryView();
