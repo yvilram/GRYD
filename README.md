@@ -5,6 +5,8 @@
 GRYD is a web application for discovering video games, accessing detailed information, organizing a personal library, and playing retro titles directly from your browser.
 
 The application combines game discovery, tracking, and content into a single interface, with new features being added progressively.
+## Diagram
+[![Architecture diagram](https://gitdiagram.com/diagram-badge.svg)](https://gitdiagram.com/yvilram/gryd?utm_source=readme&utm_medium=badge)
 
 ## Screenshots
 
